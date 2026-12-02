@@ -177,7 +177,7 @@ addEventListener("storage",e=>{if(e.key===KEY&&e.newValue){S=normalize(JSON.pars
 <script>
 /* Kirish (login/parol). Parol ochiq saqlanmaydi: faqat PBKDF2-SHA256 hash. */
 (()=>{
-const USER="admin",SALT="0f2fef82281b3e4254aed52fe1690b60",HASH="96d66e02cbf78e6168e3f26f2d450e6dda8fac71091b69d31a492ad8e5cbc156",ITER=150000,SK="avto-auth";
+const USER="admin",SALT="0f44c892efaa2902300852a172e9e31d",HASH="99ae5b3a5295dcf643218f564dac48130b978384ba0cc53554c4bdf7c963a314",ITER=150000,SK="avto-auth";
 const $=id=>document.getElementById(id);
 const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("");
 const unhex=s=>new Uint8Array(s.match(/../g).map(h=>parseInt(h,16)));
