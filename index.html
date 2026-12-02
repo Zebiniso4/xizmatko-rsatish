@@ -25,12 +25,28 @@ input,select{font:inherit;width:100%;min-width:0;padding:7px;border:1px solid va
 .scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
 th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}th{font-size:12px;color:var(--mute)}
 #msg{min-height:1.4em;margin:0}.bad{color:var(--bad)}.ok{color:var(--ok)}.warn{color:var(--warn)}.mute{color:var(--mute)}
+/* Kirish oynasi */
+#login{max-width:360px;margin:12vh auto 0}
+#login form{grid-template-columns:minmax(0,1fr)}
+#login p{margin:0}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#logout{background:var(--card);color:var(--fg);border-color:var(--line)}
+[hidden]{display:none!important}
 </style>
 <style>body{margin:0}</style>
 </head>
 <body>
-<main>
-<h1>Avtomobil ijarasi</h1>
+<section id="login" hidden>
+<h2>Tizimga kirish</h2>
+<form id="loginForm" autocomplete="on">
+<label>Login<input id="login-user" name="username" type="text" autocomplete="username" required autofocus></label>
+<label>Parol<input id="login-pass" name="password" type="password" autocomplete="current-password" required></label>
+<button id="loginBtn" type="submit">Kirish</button>
+<p id="loginMsg" role="alert" class="mute"></p>
+</form>
+</section>
+<main id="app" hidden>
+<div class="top"><h1>Avtomobil ijarasi</h1><button id="logout" type="button">Chiqish</button></div>
 <nav id="nav"></nav>
 <p id="msg" role="status" class="mute">Ma'lumotlar yuklanmoqda…</p>
 <div id="view" style="display:grid;gap:14px;grid-template-columns:minmax(0,1fr)"></div>
@@ -158,5 +174,39 @@ ref={set:async d=>localStorage.setItem(KEY,JSON.stringify(d))};
 ready=true;render();say("Ma'lumotlar faqat shu brauzerda saqlanadi.");
 addEventListener("storage",e=>{if(e.key===KEY&&e.newValue){S=normalize(JSON.parse(e.newValue));render()}});
 </script>
+<script>
+/* Kirish (login/parol). Parol ochiq saqlanmaydi: faqat PBKDF2-SHA256 hash. */
+(()=>{
+const USER="admin",SALT="0f2fef82281b3e4254aed52fe1690b60",HASH="96d66e02cbf78e6168e3f26f2d450e6dda8fac71091b69d31a492ad8e5cbc156",ITER=150000,SK="avto-auth";
+const $=id=>document.getElementById(id);
+const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("");
+const unhex=s=>new Uint8Array(s.match(/../g).map(h=>parseInt(h,16)));
+const same=(a,b)=>{if(a.length!==b.length)return false;let d=0;for(let i=0;i<a.length;i++)d|=a.charCodeAt(i)^b.charCodeAt(i);return d===0};
+async function derive(pw){const k=await crypto.subtle.importKey("raw",new TextEncoder().encode(pw),"PBKDF2",false,["deriveBits"]);
+ return hex(await crypto.subtle.deriveBits({name:"PBKDF2",hash:"SHA-256",salt:unhex(SALT),iterations:ITER},k,256))}
+const authed=()=>{try{return sessionStorage.getItem(SK)==="1"}catch{return false}};
+const msg=(t,c)=>{$("loginMsg").textContent=t;$("loginMsg").className=c||"mute"};
+function show(){const ok=authed();$("app").hidden=!ok;$("login").hidden=ok;if(!ok)$("login-user").focus()}
+let fails=0,lockUntil=0;
+$("loginForm").addEventListener("submit",async e=>{
+ e.preventDefault();
+ const wait=Math.ceil((lockUntil-Date.now())/1000);
+ if(wait>0){msg("Juda ko'p urinish. "+wait+" soniyadan keyin qayta urining.","bad");return}
+ if(!(window.crypto&&crypto.subtle)){msg("Brauzer xavfsiz rejimda emas (https kerak).","bad");return}
+ const u=$("login-user").value.trim(),p=$("login-pass").value;
+ $("loginBtn").disabled=true;msg("Tekshirilmoqda…");
+ let ok=false;
+ try{const h=await derive(p);ok=same(h,HASH)&&u===USER}catch{ok=false}
+ $("loginBtn").disabled=false;
+ if(ok){fails=0;try{sessionStorage.setItem(SK,"1")}catch{}$("loginForm").reset();msg("");show();return}
+ fails++;$("login-pass").value="";
+ if(fails>=5){lockUntil=Date.now()+30000;fails=0;msg("Juda ko'p urinish. 30 soniyadan keyin qayta urining.","bad")}
+ else msg("Login yoki parol noto'g'ri.","bad");
+});
+$("logout").addEventListener("click",()=>{try{sessionStorage.removeItem(SK)}catch{}show()});
+show();
+})();
+</script>
+<noscript><p style="padding:16px">Sahifa ishlashi uchun JavaScript yoqilgan bo'lishi kerak.</p></noscript>
 </body>
 </html>
